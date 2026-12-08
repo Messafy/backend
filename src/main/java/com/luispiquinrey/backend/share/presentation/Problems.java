@@ -16,7 +16,8 @@ public final class Problems {
             HttpStatus.UNAUTHORIZED, "UNAUTHORIZED_ERROR",
             HttpStatus.FORBIDDEN, "FORBIDDEN_ERROR",
             HttpStatus.NOT_FOUND, "NOT_FOUND_ERROR",
-            HttpStatus.CONFLICT, "CONFLICT_ERROR"
+            HttpStatus.CONFLICT, "CONFLICT_ERROR",
+            HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMIT_ERROR"
     );
 
     private Problems() {

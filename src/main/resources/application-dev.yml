@@ -3,6 +3,10 @@ spring:
     import: optional:file:./.env[.properties]
     activate:
       on-profile: dev
+  docker:
+    compose:
+      file: src/main/resources/docker-compose.yml
+      lifecycle-management: start-and-stop
   mongodb:
     uri: ${MONGO_URI}
   mail:

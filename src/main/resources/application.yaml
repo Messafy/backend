@@ -29,6 +29,15 @@ spring:
 app:
   frontend-url: ${APP_FRONTEND_URL}
   public-base-url: ${APP_PUBLIC_BASE_URL}
+  rate-limit:
+    enabled: true
+    maximum-clients: 100000
+    authentication:
+      capacity: 10
+      window: 1m
+    application:
+      capacity: 300
+      window: 1m
 server:
   port: 8080
 security:

@@ -53,11 +53,13 @@ class ArchitectureTests {
     @Timeout(5)
     @Tag("architecture")
     void sharedContractsRemainIndependent() {
-        classes().that().resideInAnyPackage("..share.identity..", "..share.time..", "..share.events..", "..share.logging..", "..share.result..")
+        classes().that().resideInAnyPackage("..share.identity..", "..share.time..", "..share.events..", "..share.logging..",
+                        "..share.result..", "..share.ratelimit..")
+                .and().resideOutsideOfPackage("..infrastructure..")
                 .and().doNotHaveSimpleName("package-info")
                 .should().onlyDependOnClassesThat().resideInAnyPackage(
                         "java..", "org.jmolecules..", "..share.identity..", "..share.time..",
-                        "..share.events..", "..share.logging..", "..share.result..")
+                        "..share.events..", "..share.logging..", "..share.result..", "..share.ratelimit..")
                 .check(CODE);
     }
 
@@ -66,6 +68,7 @@ class ArchitectureTests {
     @Tag("architecture")
     void presentationDoesNotDependOnInfrastructure() {
         noClasses().that().resideInAPackage("..presentation..")
+                .and().resideOutsideOfPackage("..infrastructure..")
                 .should().dependOnClassesThat().resideInAnyPackage("..infrastructure..", "..adapter..")
                 .check(CODE);
     }
@@ -100,6 +103,7 @@ class ArchitectureTests {
     void presentationModelsRemainIndependentOfFrameworksAndApplication() {
         classes().that().resideInAnyPackage(
                         "..share.presentation..", "..account.presentation.viewmodel..", "..notes.presentation.viewmodel..")
+                .and().resideOutsideOfPackage("..infrastructure..")
                 .and().doNotHaveSimpleName("ErrorPresenter")
                 .and().doNotHaveSimpleName("HttpResponsePresenter")
                 .and().doNotHaveSimpleName("Problems")
@@ -116,6 +120,7 @@ class ArchitectureTests {
     @Tag("architecture")
     void sharedPresentationContractsDoNotDependOnAnyContext() {
         classes().that().resideInAPackage("..share.presentation..")
+                .and().resideOutsideOfPackage("..infrastructure..")
                 .and().doNotHaveSimpleName("ErrorPresenter")
                 .and().doNotHaveSimpleName("HttpResponsePresenter")
                 .and().doNotHaveSimpleName("Problems")
@@ -181,13 +186,25 @@ class ArchitectureTests {
     @Test
     @Timeout(5)
     @Tag("architecture")
-    void sharedInfrastructureIsGroupedByTechnicalResponsibility() {
-        classes().that().resideInAPackage("..share.infrastructure..")
+    void sharedInfrastructureLivesNextToItsConcern() {
+        classes().that().resideInAPackage("..share..infrastructure..")
                 .and().doNotHaveSimpleName("package-info")
                 .should().resideInAnyPackage(
-                        "..share.infrastructure.config..", "..share.infrastructure.events..",
-                        "..share.infrastructure.logging..", "..share.infrastructure.observability..",
-                        "..share.infrastructure.web..")
+                        "..share.events.infrastructure..", "..share.logging.infrastructure..",
+                        "..share.observability.infrastructure..", "..share.presentation.infrastructure..",
+                        "..share.ratelimit.infrastructure..")
+                .check(CODE);
+    }
+
+    @Test
+    @Timeout(5)
+    @Tag("architecture")
+    void contractsNeverDependOnInfrastructure() {
+        noClasses().that().resideInAnyPackage(
+                        "..domain..", "..application..", "..share.identity..", "..share.time..", "..share.events..",
+                        "..share.logging..", "..share.result..", "..share.ratelimit..", "..share.presentation..")
+                .and().resideOutsideOfPackage("..infrastructure..")
+                .should().dependOnClassesThat().resideInAPackage("..infrastructure..")
                 .check(CODE);
     }
 }

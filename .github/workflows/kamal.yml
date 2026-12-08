@@ -1,0 +1,130 @@
+name: Deploy with Kamal
+
+on:
+  workflow_dispatch:
+    inputs:
+      setup:
+        description: First deploy (boot kamal-proxy, MongoDB and the tunnel)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-kamal
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+      packages: read
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  deploy:
+    name: Build and deploy
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: PRODUCTION
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      VPS_HOST: ${{ vars.VPS_HOST }}
+      VPS_USER: ${{ vars.VPS_USER || 'ubuntu' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up Java 21
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image with Jib
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode -DskipTests compile jib:build \
+            -Djib.to.image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+
+      - name: Checkout infra
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Messafy/infra
+          path: infra
+
+      - name: Install Kamal
+        run: sudo gem install --no-document kamal -v '~> 2.7'
+
+      - name: Start SSH agent
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          eval "$(ssh-agent -s)"
+          ssh-add - <<< "$VPS_SSH_PRIVATE_KEY"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+
+      - name: Deploy
+        env:
+          KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          MONGO_ROOT_PASSWORD: ${{ secrets.MONGO_ROOT_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
+          APP_FRONTEND_URL: ${{ vars.APP_FRONTEND_URL }}
+          APP_PUBLIC_BASE_URL: ${{ vars.APP_PUBLIC_BASE_URL }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          OTEL_SERVICE_NAME: ${{ vars.OTEL_SERVICE_NAME }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_PROTOCOL: ${{ vars.OTEL_EXPORTER_OTLP_PROTOCOL }}
+          OTEL_RESOURCE_ATTRIBUTES: ${{ vars.OTEL_RESOURCE_ATTRIBUTES }}
+          MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${{ vars.MANAGEMENT_TRACING_SAMPLING_PROBABILITY }}
+          FIRST_DEPLOY: ${{ inputs.setup }}
+        working-directory: infra/backend
+        run: |
+          missing=()
+          for name in VPS_HOST MONGO_ROOT_PASSWORD JWT_SECRET EMAIL_USERNAME EMAIL_PASSWORD \
+            OTEL_EXPORTER_OTLP_HEADERS TUNNEL_TOKEN APP_FRONTEND_URL APP_PUBLIC_BASE_URL EMAIL_FROM \
+            OTEL_SERVICE_NAME OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER_OTLP_PROTOCOL OTEL_RESOURCE_ATTRIBUTES \
+            MANAGEMENT_TRACING_SAMPLING_PROBABILITY; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing in the PRODUCTION environment: ${missing[*]}"
+            exit 1
+          fi
+
+          if [[ "$FIRST_DEPLOY" == "true" ]]; then
+            kamal proxy boot_config set --no-publish
+            kamal setup --skip-push --version="$GITHUB_SHA"
+          else
+            kamal deploy --skip-push --version="$GITHUB_SHA"
+          fi
+
+      - name: Stop SSH agent
+        if: always()
+        run: ssh-agent -k || true
