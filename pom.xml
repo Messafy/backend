@@ -314,6 +314,9 @@
                     </to>
                     <container>
                         <creationTime>USE_CURRENT_TIMESTAMP</creationTime>
+                        <labels>
+                            <service>messafy-backend</service>
+                        </labels>
                     </container>
                 </configuration>
             </plugin>
