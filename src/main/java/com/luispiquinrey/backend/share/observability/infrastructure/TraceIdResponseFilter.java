@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.web;
+package com.luispiquinrey.backend.share.observability.infrastructure;
 
 import io.opentelemetry.api.trace.Span;
 import jakarta.servlet.FilterChain;

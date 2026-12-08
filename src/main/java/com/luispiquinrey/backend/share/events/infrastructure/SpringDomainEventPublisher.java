@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.events;
+package com.luispiquinrey.backend.share.events.infrastructure;
 
 import com.luispiquinrey.backend.share.events.DomainEventPublisher;
 import org.slf4j.Logger;

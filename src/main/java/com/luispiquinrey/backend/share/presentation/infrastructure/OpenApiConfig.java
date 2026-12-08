@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.config;
+package com.luispiquinrey.backend.share.presentation.infrastructure;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;

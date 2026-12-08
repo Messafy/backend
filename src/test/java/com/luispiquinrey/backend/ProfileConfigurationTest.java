@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure;
+package com.luispiquinrey.backend;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

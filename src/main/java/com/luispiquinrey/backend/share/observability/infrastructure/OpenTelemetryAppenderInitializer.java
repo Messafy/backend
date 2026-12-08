@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.observability;
+package com.luispiquinrey.backend.share.observability.infrastructure;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender;

@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.logging;
+package com.luispiquinrey.backend.share.logging.infrastructure;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;

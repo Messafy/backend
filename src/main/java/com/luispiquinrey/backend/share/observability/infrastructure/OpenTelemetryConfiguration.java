@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.observability;
+package com.luispiquinrey.backend.share.observability.infrastructure;
 
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.binder.jvm.ClassLoaderMetrics;

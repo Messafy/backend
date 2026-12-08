@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.web;
+package com.luispiquinrey.backend.share.presentation.infrastructure;
 
 import com.luispiquinrey.backend.share.presentation.Problems;
 import jakarta.validation.ConstraintViolationException;

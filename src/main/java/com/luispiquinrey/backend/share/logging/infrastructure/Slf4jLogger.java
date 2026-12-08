@@ -1,4 +1,4 @@
-package com.luispiquinrey.backend.share.infrastructure.logging;
+package com.luispiquinrey.backend.share.logging.infrastructure;
 
 import com.luispiquinrey.backend.share.logging.Logger;
 import org.slf4j.LoggerFactory;
