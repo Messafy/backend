@@ -1,0 +1,23 @@
+@startuml system-context
+!include <C4/C4_Context>
+
+title Messafy - System Context (C4 level 1)
+
+Person(user, "User", "Writes private notes and sends notes to other people with their public code and locker password")
+
+System(messafy, "Messafy", "Private notes and note delivery between accounts, with realtime inbox updates")
+
+System_Ext(cloudflare, "Cloudflare", "DNS, HTTPS termination and tunnel to the VPS")
+System_Ext(resend, "Resend", "Transactional email over SMTP")
+System_Ext(grafana, "Grafana Cloud", "Traces, metrics and logs over OTLP")
+System_Ext(vercel, "Vercel", "Hosts the web app and the landing page")
+
+Rel(user, vercel, "Opens the web app and the landing", "HTTPS")
+Rel(user, cloudflare, "Calls the API and the realtime channel", "HTTPS / WSS")
+Rel(cloudflare, messafy, "Forwards api.messafy.org", "Cloudflare Tunnel")
+Rel(messafy, resend, "Sends verification emails", "SMTP 587")
+Rel(messafy, grafana, "Exports telemetry", "OTLP")
+Rel(resend, user, "Delivers the verification link", "Email")
+
+SHOW_LEGEND()
+@enduml

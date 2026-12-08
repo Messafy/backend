@@ -1,0 +1,82 @@
+@startuml code-notes
+title notes - Domain model (C4 level 4)
+
+hide empty members
+skinparam classAttributeIconSize 0
+
+package "notes.domain" {
+    abstract class Note <<Aggregate Root>> {
+        - id : NoteId
+        - title : Title
+        - content : Content
+        - status : NoteStatus
+        - createdAt : Date
+        - readAt : Date
+        - hiddenAt : Date
+        - reportedAt : Date
+        - tags : List<Tag>
+        - pinned : boolean
+        - version : Integer
+        + rename(String)
+        + changeContent(String)
+        + replaceTags(List<Tag>)
+        + setPinned(boolean)
+        + markAsRead()
+        + hide()
+        + report()
+        + delete()
+        + canAccess(String) : boolean
+    }
+    class PrivateNote {
+        - ownerId : UserId
+        + isOwnedBy(String) : boolean
+    }
+    class SharedNote {
+        - ownerId : UserId
+        - sharedWith : SharedWith
+        + isOwnedBy(String) : boolean
+        + isSharedWith(String) : boolean
+        + canAccess(String) : boolean
+    }
+    class NoteFactory <<Factory>> {
+        + createPrivateNote(...) : PrivateNote
+        + createSharedNote(...) : SharedNote
+        + restorePrivateNote(...) : PrivateNote
+        + restoreSharedNote(...) : SharedNote
+    }
+    class NoteId <<Value Object>>
+    class Title <<Value Object>>
+    class Content <<Value Object>>
+    class Tag <<Value Object>>
+    class SharedWith <<Value Object>>
+    enum NoteStatus {
+        NEW
+        READ
+        HIDDEN
+        REPORTED
+        DELETED
+        + canTransitionTo(NoteStatus) : boolean
+    }
+    interface NoteRepository <<Repository>> {
+        + findById(NoteId) : Optional<Note>
+        + save(Note)
+        + findAccessibleByStatus(...) : NotePage
+        + findActiveByOwner(...) : NotePage
+        + findActiveBySharedWith(...) : NotePage
+        + findActiveByOwnerAndSharedWith(...) : NotePage
+        + findDeletedByOwner(...) : NotePage
+    }
+}
+
+Note <|-- PrivateNote
+Note <|-- SharedNote
+Note *-- NoteId
+Note *-- Title
+Note *-- Content
+Note *-- "0..*" Tag
+Note *-- NoteStatus
+SharedNote *-- SharedWith
+NoteFactory ..> PrivateNote : creates
+NoteFactory ..> SharedNote : creates
+NoteRepository ..> Note
+@enduml

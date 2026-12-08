@@ -1,0 +1,67 @@
+@startuml register-and-verify
+title Register an account and verify the email
+
+legend top left
+Registration and email verification.
+
+Registration is fast for the user: the account is stored and the API answers 201 immediately, while
+the verification email is sent asynchronously by notify after the AccountRegistered event. If
+sending fails, the account still exists and the user can ask for another email through
+/v1/auth/verification/resend.
+
+The verification link points to the API, not to the web app. The API validates the signed token,
+marks the account as verified and redirects the browser to the web app's login page with the
+outcome.
+endlegend
+
+autonumber
+
+actor User
+participant "Web app" as Web
+box "Backend API" #F5F5F5
+    participant "RateLimitFilter" as RL
+    participant "RegisterAccountController" as RegC
+    participant "RegisterAccountUseCase" as RegUC
+    participant "AccountRepository" as Repo
+    participant "DomainEventPublisher" as Pub
+    participant "AccountRegisteredListener" as Listener
+    participant "SendVerificationEmailService" as Mail
+    participant "VerifyAccountUseCase" as VerUC
+    participant "VerifyAccountController" as VerC
+end box
+database MongoDB
+participant Resend
+
+User -> Web : fills email, password and locker password
+Web -> RL : POST /v1/auth/register
+RL -> RL : CheckRateLimit (authentication policy)
+RL -> RegC : request
+RegC -> RegUC : register(RegisterAccountRequest)
+RegUC -> RegUC : hash password and locker password,\nnext id, next public code
+RegUC -> Repo : save(Account)
+Repo -> MongoDB : insert into accounts
+alt email or public code already used
+    Repo --> RegUC : AccountConflictException
+    RegUC --> RegC : Result.failure(CONFLICT)
+    RegC --> Web : 409 problem+json
+else saved
+    RegUC -> Pub : publish(AccountRegistered)
+    RegUC --> RegC : Result.success(AccountResponse)
+    RegC --> Web : 201 Created
+    Pub -->> Listener : AccountRegistered (async)
+    Listener -> Mail : send(accountId, email)
+    Mail -> VerUC : issue(accountId)
+    VerUC --> Mail : verification token
+    Mail -> Resend : SMTP: link to /v1/auth/verify?token=...
+    Resend -> User : verification email
+end
+
+User -> VerC : GET /v1/auth/verify?token=...
+VerC -> VerUC : verifyByToken(token)
+VerUC -> Repo : findById(accountId)
+Repo -> MongoDB : find
+VerUC -> VerUC : account.verify()
+VerUC -> Repo : save(Account)
+VerUC --> VerC : Result
+VerC --> User : 302 redirect to frontend /login?verification=...
+@enduml

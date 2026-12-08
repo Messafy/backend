@@ -1,0 +1,26 @@
+@startuml components-notify
+!include <C4/C4_Component>
+
+title notify module - Components (C4 level 3)
+
+Component(accountModule, "account", "Module", "Publishes AccountRegistered and VerificationEmailRequested")
+System_Ext(resend, "Resend", "SMTP")
+
+Container_Boundary(notify, "notify (ports and adapters)") {
+    Component(listeners, "Event listeners", "adapter.in.events", "AccountRegisteredListener, VerificationEmailRequestedListener (async)")
+    Component(useCase, "SendVerificationEmailUseCase", "application.port.in", "Inbound port")
+    Component(service, "SendVerificationEmailService", "application.service", "Issues a verification token and sends the email")
+    Component(mailPort, "MailSender", "application.port.out", "Outbound port")
+    Component(smtp, "SmtpMailSender", "adapter.out.mail", "Builds the verification link and sends it")
+}
+
+Rel(accountModule, listeners, "Domain events", "Spring events")
+Rel(listeners, useCase, "Calls")
+Rel(service, useCase, "Implements")
+Rel(service, accountModule, "VerificationTokenIssuer", "account :: api")
+Rel(service, mailPort, "Depends on")
+Rel(smtp, mailPort, "Implements")
+Rel(smtp, resend, "Sends", "SMTP 587")
+
+SHOW_LEGEND()
+@enduml

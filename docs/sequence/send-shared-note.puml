@@ -1,0 +1,59 @@
+@startuml send-shared-note
+title Send a note to another account with realtime delivery
+
+legend top left
+Sending a note to another account, with realtime delivery.
+
+The recipient first opens a STOMP session authenticated with their JWT and subscribes to
+/user/queue/notes, a private queue that only they receive.
+
+The sender identifies the recipient by their public code and locker password. If either is wrong,
+the API answers with the same generic error, so the endpoint cannot be used to check which codes
+exist. When the recipient is valid, the note is stored and pushed to the recipient's open sessions;
+if they are offline, they will see it in their inbox next time.
+endlegend
+
+autonumber
+
+actor Sender
+actor Recipient
+participant "Sender web app" as SenderWeb
+participant "Recipient web app" as RecipientWeb
+box "Backend API" #F5F5F5
+    participant "StompJwtAuthenticationInterceptor" as StompAuth
+    participant "CreateSharedNoteController" as Ctrl
+    participant "CreateSharedNoteUseCase" as UC
+    participant "AccountLookup\n(account :: api)" as Lookup
+    participant "NoteFactory" as Factory
+    participant "NoteRepository" as Repo
+    participant "StompNoteRealtimeNotifier" as Notifier
+end box
+database MongoDB
+
+== Recipient opens the realtime channel ==
+RecipientWeb -> StompAuth : CONNECT /ws\nAuthorization: Bearer JWT
+StompAuth -> StompAuth : verify JWT, bind principal
+RecipientWeb -> StompAuth : SUBSCRIBE /user/queue/notes
+
+== Sender shares a note ==
+Sender -> SenderWeb : title, content, recipient public code\nand recipient locker password
+SenderWeb -> Ctrl : POST /v1/notes/shared (JWT)
+Ctrl -> UC : create(CreateSharedNoteRequest)
+UC -> Lookup : findRecipient(publicCode, lockerPassword)
+Lookup -> MongoDB : findByPublicCode + check locker password
+alt unknown code or wrong locker password
+    Lookup --> UC : empty
+    UC --> Ctrl : Result.failure(VALIDATION)
+    Ctrl --> SenderWeb : 400 invalid recipient
+else recipient found
+    Lookup --> UC : recipient UserId
+    UC -> Factory : createSharedNote(...)
+    UC -> Repo : save(SharedNote)
+    Repo -> MongoDB : insert into notes
+    UC -> Notifier : notifySharedNote(note, recipientId)
+    Notifier -> RecipientWeb : MESSAGE /user/queue/notes
+    RecipientWeb -> Recipient : new note in the inbox
+    UC --> Ctrl : Result.success(CreatedNoteResponse)
+    Ctrl --> SenderWeb : 201 Created
+end
+@enduml

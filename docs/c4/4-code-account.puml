@@ -1,0 +1,62 @@
+@startuml code-account
+title account - Domain model (C4 level 4)
+
+hide empty members
+skinparam classAttributeIconSize 0
+
+package "account.domain" {
+    class Account <<Aggregate Root>> {
+        - id : UserId
+        - email : Email
+        - encodedPassword : EncodedPassword
+        - role : Role
+        - status : AccountStatus
+        - isVerified : boolean
+        - publicCode : PublicCode
+        - lockerPassword : LockerPassword
+        - createdAt : Date
+        - lastLoginAt : Date
+        - version : Integer
+        + verify()
+        + login()
+        + delete()
+        + rotatePublicCode(PublicCode)
+        + changeLockerPassword(LockerPassword)
+        + isActive() : boolean
+    }
+    class Email <<Value Object>>
+    class EncodedPassword <<Value Object>>
+    class PublicCode <<Value Object>>
+    class LockerPassword <<Value Object>>
+    enum Role {
+        ADMIN
+        USER
+    }
+    enum AccountStatus {
+        ACTIVE
+        DELETED
+    }
+    interface AccountRepository <<Repository>> {
+        + findById(UserId) : Optional<Account>
+        + findByEmail(String) : Optional<Account>
+        + findByPublicCode(String) : Optional<Account>
+        + save(Account)
+        + recordLogin(Account)
+    }
+}
+
+package "share" {
+    class UserId <<Value Object>>
+    class Date <<Value Object>>
+}
+
+Account *-- UserId
+Account *-- Email
+Account *-- EncodedPassword
+Account *-- PublicCode
+Account *-- LockerPassword
+Account *-- Role
+Account *-- AccountStatus
+Account *-- Date
+AccountRepository ..> Account
+@enduml

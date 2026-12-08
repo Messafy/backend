@@ -1,0 +1,35 @@
+@startuml containers
+!include <C4/C4_Container>
+
+title Messafy - Containers (C4 level 2)
+
+Person(user, "User")
+
+System_Boundary(vercel, "Vercel") {
+    Container(web, "Web app", "React, Vite", "Notes workspace: private notes, inbox, sent and trash")
+    Container(landing, "Landing", "Astro", "Public marketing site")
+}
+
+System_Ext(cloudflare, "Cloudflare", "DNS, HTTPS, Tunnel")
+System_Ext(resend, "Resend", "SMTP")
+System_Ext(grafana, "Grafana Cloud", "OTLP")
+
+System_Boundary(vps, "VPS (Kamal)") {
+    Container(tunnel, "cloudflared", "Docker", "Outbound tunnel, no public ports")
+    Container(proxy, "kamal-proxy", "Docker", "Routes traffic, health checks, zero-downtime swaps")
+    Container(api, "Backend API", "Java 21, Spring Boot 4, Spring Modulith", "REST under /v1 and STOMP over /ws, JWT auth, rate limiting")
+    ContainerDb(mongo, "MongoDB", "Mongo 8.0", "accounts and notes collections")
+}
+
+Rel(user, web, "Uses", "HTTPS")
+Rel(user, landing, "Visits", "HTTPS")
+Rel(web, cloudflare, "Calls api.messafy.org", "HTTPS / WSS, JWT")
+Rel(tunnel, cloudflare, "Keeps an outbound connection", "QUIC")
+Rel(tunnel, proxy, "Forwards requests", "HTTP :80")
+Rel(proxy, api, "Forwards requests", "HTTP :8080")
+Rel(api, mongo, "Reads and writes", "MongoDB wire protocol")
+Rel(api, resend, "Sends verification emails", "SMTP 587")
+Rel(api, grafana, "Exports telemetry", "OTLP")
+
+SHOW_LEGEND()
+@enduml
