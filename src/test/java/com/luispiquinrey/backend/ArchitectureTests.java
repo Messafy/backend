@@ -54,12 +54,12 @@ class ArchitectureTests {
     @Tag("architecture")
     void sharedContractsRemainIndependent() {
         classes().that().resideInAnyPackage("..share.identity..", "..share.time..", "..share.events..", "..share.logging..",
-                        "..share.result..")
+                        "..share.result..", "..share.ratelimit..")
                 .and().resideOutsideOfPackage("..infrastructure..")
                 .and().doNotHaveSimpleName("package-info")
                 .should().onlyDependOnClassesThat().resideInAnyPackage(
                         "java..", "org.jmolecules..", "..share.identity..", "..share.time..",
-                        "..share.events..", "..share.logging..", "..share.result..")
+                        "..share.events..", "..share.logging..", "..share.result..", "..share.ratelimit..")
                 .check(CODE);
     }
 
@@ -191,7 +191,8 @@ class ArchitectureTests {
                 .and().doNotHaveSimpleName("package-info")
                 .should().resideInAnyPackage(
                         "..share.events.infrastructure..", "..share.logging.infrastructure..",
-                        "..share.observability.infrastructure..", "..share.presentation.infrastructure..")
+                        "..share.observability.infrastructure..", "..share.presentation.infrastructure..",
+                        "..share.ratelimit.infrastructure..")
                 .check(CODE);
     }
 
@@ -201,7 +202,7 @@ class ArchitectureTests {
     void contractsNeverDependOnInfrastructure() {
         noClasses().that().resideInAnyPackage(
                         "..domain..", "..application..", "..share.identity..", "..share.time..", "..share.events..",
-                        "..share.logging..", "..share.result..", "..share.presentation..")
+                        "..share.logging..", "..share.result..", "..share.ratelimit..", "..share.presentation..")
                 .and().resideOutsideOfPackage("..infrastructure..")
                 .should().dependOnClassesThat().resideInAPackage("..infrastructure..")
                 .check(CODE);

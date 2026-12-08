@@ -43,6 +43,8 @@ security:
 app:
   frontend-url: http://localhost:5173
   public-base-url: http://localhost:8080
+  rate-limit:
+    enabled: false
 
 de:
   flapdoodle:

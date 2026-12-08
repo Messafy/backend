@@ -62,6 +62,21 @@ class ProfileConfigurationTest {
     @Test
     @Timeout(1)
     @Tag("profileConfiguration")
+    void rateLimitingProtectsEveryProfileExceptTests() throws IOException {
+        for (String profile : new String[]{"dev", "prod"}) {
+            var env = profile(profile);
+            assertEquals("true", env.getProperty("app.rate-limit.enabled"));
+            assertEquals("10", env.getProperty("app.rate-limit.authentication.capacity"));
+            assertEquals("1m", env.getProperty("app.rate-limit.authentication.window"));
+            assertEquals("300", env.getProperty("app.rate-limit.application.capacity"));
+            assertEquals("1m", env.getProperty("app.rate-limit.application.window"));
+        }
+        assertEquals("false", profile("test").getProperty("app.rate-limit.enabled"));
+    }
+
+    @Test
+    @Timeout(1)
+    @Tag("profileConfiguration")
     void developmentSmtpUsesImplicitTls() throws IOException {
         var env = profile("dev");
         assertEquals("465", env.getProperty("spring.mail.port"));
