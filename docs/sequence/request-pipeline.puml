@@ -1,0 +1,53 @@
+@startuml request-pipeline
+title How a request reaches the backend
+
+legend top left
+How every request travels from the client to a controller and back.
+
+Cloudflare terminates HTTPS and adds the CF-Connecting-IP header with the real client address. The
+tunnel and kamal-proxy forward the request inside the VPS, and kamal-proxy rejects bodies larger
+than 1 MB.
+
+Inside the API, rate limiting runs first, before any authentication work, so floods are rejected as
+cheaply as possible. Spring Security then checks the JWT, TraceIdResponseFilter attaches the trace
+id to the response and the controller runs. Every error leaves the API as application/problem+json
+with a stable code.
+endlegend
+
+autonumber
+
+actor Client
+participant Cloudflare
+box "VPS" #F5F5F5
+    participant cloudflared
+    participant "kamal-proxy" as Proxy
+    participant "RateLimitFilter" as RL
+    participant "Spring Security\n(JwtAuthenticationFilter)" as Sec
+    participant "TraceIdResponseFilter" as Trace
+    participant "Controller" as Ctrl
+    participant "GlobalExceptionHandler" as Errors
+end box
+
+Client -> Cloudflare : HTTPS api.messafy.org
+Cloudflare -> cloudflared : tunnel (adds CF-Connecting-IP)
+cloudflared -> Proxy : HTTP :80
+Proxy -> Proxy : request body up to 1 MB
+Proxy -> RL : HTTP :8080
+alt OPTIONS or /actuator/**
+    RL -> Sec : skip rate limiting
+else
+    RL -> RL : client = CF-Connecting-IP\npolicy = /v1/auth/** ? authentication (10/min)\n: application (300/min)
+    alt bucket empty
+        RL --> Client : 429 problem+json, Retry-After
+    end
+end
+RL -> Sec
+alt missing or invalid JWT on a protected route
+    Sec --> Client : 401 problem+json
+end
+Sec -> Trace
+Trace -> Ctrl
+Ctrl --> Client : 2xx or problem+json
+Ctrl -> Errors : unexpected exception
+Errors --> Client : 500 problem+json with traceId
+@enduml

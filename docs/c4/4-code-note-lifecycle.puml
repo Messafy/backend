@@ -1,0 +1,16 @@
+@startuml note-lifecycle
+title notes - Note status lifecycle (C4 level 4)
+
+[*] --> NEW : created
+NEW --> READ : markAsRead()
+NEW --> HIDDEN : hide()
+NEW --> REPORTED : report()
+NEW --> DELETED : delete()
+READ --> HIDDEN : hide()
+READ --> REPORTED : report()
+READ --> DELETED : delete()
+REPORTED --> HIDDEN : hide()
+REPORTED --> DELETED : delete()
+HIDDEN --> DELETED : delete()
+DELETED --> [*]
+@enduml

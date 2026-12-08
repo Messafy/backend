@@ -1,0 +1,36 @@
+@startuml components-account
+!include <C4/C4_Component>
+
+title account module - Components (C4 level 3)
+
+Container(web, "Web app", "React")
+ContainerDb(mongo, "MongoDB", "accounts")
+Component(notesModule, "notes", "Module")
+Component(notifyModule, "notify", "Module")
+
+Container_Boundary(account, "account") {
+    Component(controllers, "REST controllers", "presentation.rest", "Register, Login, VerifyAccount, ResendVerification, GetAccount")
+    Component(presenters, "Presenters and view models", "presentation", "Map Result into HTTP responses")
+    Component(security, "Security", "infrastructure.security", "JwtAuthenticationFilter, StompJwtAuthenticationInterceptor, BCrypt hasher, JWT issuer and verifier")
+    Component(useCases, "Use cases", "application.use_cases", "RegisterAccount, LoginAccount, VerifyAccount, ResendVerification, GetAccount")
+    Component(ports, "Ports", "application.port", "PasswordHasher, TokenIssuer, VerificationTokenCodec, AccountIdGenerator, PublicCodeGenerator")
+    Component(domain, "Domain model", "domain", "Account aggregate, Email, EncodedPassword, PublicCode, LockerPassword, AccountRepository")
+    Component(persistence, "Persistence adapter", "infrastructure.persistence", "AccountRepositoryAdapter, AccountDocument, AccountMapper")
+    Component(api, "Published API", "account.api", "AccountLookup, VerificationTokenIssuer, AccountRegistered, VerificationEmailRequested")
+}
+
+Rel(web, security, "Bearer JWT", "HTTPS / STOMP")
+Rel(security, controllers, "Authenticated request")
+Rel(controllers, useCases, "Calls")
+Rel(controllers, presenters, "Presents Result")
+Rel(useCases, domain, "Loads and changes aggregates")
+Rel(useCases, ports, "Depends on")
+Rel(security, ports, "Implements")
+Rel(persistence, domain, "Implements AccountRepository")
+Rel(persistence, mongo, "Spring Data MongoDB")
+Rel(useCases, api, "Implements and publishes")
+Rel(notesModule, api, "AccountLookup")
+Rel(notifyModule, api, "Events and VerificationTokenIssuer")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,32 @@
+@startuml components-notes
+!include <C4/C4_Component>
+
+title notes module - Components (C4 level 3)
+
+Container(web, "Web app", "React")
+ContainerDb(mongo, "MongoDB", "notes")
+Component(accountApi, "account :: api", "AccountLookup")
+
+Container_Boundary(notes, "notes") {
+    Component(controllers, "REST controllers", "presentation.rest", "Create private and shared notes, get and list, update, pin, read, share, delete")
+    Component(presenters, "Presenters and view models", "presentation", "Map Result into HTTP responses")
+    Component(useCases, "Use cases", "application.use_cases", "CreatePrivateNote, CreateSharedNote, GetNote, UpdateNote, PinNote, MarkNoteAsRead, ShareNote, DeleteNote")
+    Component(ports, "Ports", "application.port", "Use case ports, NoteIdGenerator, NoteRealtimeNotifier")
+    Component(domain, "Domain model", "domain", "Note, PrivateNote, SharedNote, NoteFactory, Title, Content, Tag, NoteRepository")
+    Component(persistence, "Persistence adapter", "infrastructure.persistence", "NoteRepositoryAdapter, NoteDocument, NoteIndexes, NoteMapper")
+    Component(realtime, "Realtime notifier", "infrastructure.websocket", "StompNoteRealtimeNotifier: /user/queue/notes")
+}
+
+Rel(web, controllers, "/v1/notes", "REST, JWT")
+Rel(controllers, useCases, "Calls through ports")
+Rel(controllers, presenters, "Presents Result")
+Rel(useCases, domain, "Creates and changes notes")
+Rel(useCases, ports, "Depends on")
+Rel(useCases, accountApi, "Resolves recipients")
+Rel(persistence, domain, "Implements NoteRepository")
+Rel(persistence, mongo, "Spring Data MongoDB")
+Rel(realtime, ports, "Implements NoteRealtimeNotifier")
+Rel(realtime, web, "Pushes shared notes", "STOMP")
+
+SHOW_LEGEND()
+@enduml

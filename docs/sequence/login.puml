@@ -1,0 +1,60 @@
+@startuml login
+title Log in and call an authenticated endpoint
+
+legend top left
+Login and an authenticated call.
+
+Login is protected in several ways. The authentication rate limit allows 10 attempts per minute per
+client. TimingSafePasswordCheck spends the same time whether or not the email exists, so response
+times do not reveal which emails are registered. Wrong passwords, unverified accounts and deleted
+accounts all get the same 401.
+
+The JWT returned at login is sent as a Bearer token on every later request and on the STOMP CONNECT
+frame.
+endlegend
+
+autonumber
+
+actor User
+participant "Web app" as Web
+box "Backend API" #F5F5F5
+    participant "RateLimitFilter" as RL
+    participant "LoginAccountController" as LoginC
+    participant "LoginAccountUseCase" as LoginUC
+    participant "TimingSafePasswordCheck" as Check
+    participant "AccountRepository" as Repo
+    participant "TokenIssuer" as Issuer
+    participant "JwtAuthenticationFilter" as JwtF
+    participant "GetAccountController" as GetC
+end box
+database MongoDB
+
+User -> Web : email and password
+Web -> RL : POST /v1/auth/login
+alt more than 10 requests per minute from this client
+    RL --> Web : 429 RATE_LIMIT_ERROR + Retry-After
+else allowed
+    RL -> LoginC : request
+    LoginC -> LoginUC : login(LoginAccountRequest)
+    LoginUC -> Repo : findByEmail(email)
+    Repo -> MongoDB : find
+    LoginUC -> Check : matches(password, storedHash)
+    note right : compares against a dummy hash when the\naccount does not exist, so timing does not leak it
+    alt wrong credentials, not verified or deleted
+        LoginUC --> LoginC : Result.failure(UNAUTHORIZED)
+        LoginC --> Web : 401 invalid credentials
+    else valid
+        LoginUC -> LoginUC : account.login()
+        LoginUC -> Repo : recordLogin(Account)
+        LoginUC -> Issuer : issue(Account)
+        Issuer --> LoginUC : JWT
+        LoginC --> Web : 200 { token }
+    end
+end
+
+Web -> RL : GET /v1/accounts/me\nAuthorization: Bearer JWT
+RL -> JwtF : request (application policy)
+JwtF -> JwtF : verify signature, purpose and expiry
+JwtF -> GetC : AuthenticatedUser
+GetC --> Web : 200 account
+@enduml

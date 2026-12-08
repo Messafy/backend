@@ -1,0 +1,27 @@
+@startuml components-share
+!include <C4/C4_Component>
+
+title share module - Components (C4 level 3)
+
+Container(web, "Web app", "React")
+Component(modules, "account, notes, notify", "Modules")
+System_Ext(grafana, "Grafana Cloud", "OTLP")
+
+Container_Boundary(share, "share (shared kernel)") {
+    Component(contracts, "Contracts", "identity, result, time", "UserId, AuthenticatedUser, Result, ApplicationError, Date")
+    Component(events, "events", "DomainEventPublisher", "SpringDomainEventPublisher in events.infrastructure")
+    Component(logging, "logging", "Logger, LogExecution", "Slf4jLogger and ExecutionLoggingAspect in logging.infrastructure")
+    Component(presentation, "presentation", "HttpResponsePresenter, Problems", "GlobalExceptionHandler and OpenApiConfig in presentation.infrastructure")
+    Component(ratelimit, "ratelimit", "CheckRateLimit, RateLimiter, RateLimitRules", "RateLimitFilter and Bucket4jRateLimiter in ratelimit.infrastructure")
+    Component(observability, "observability", "infrastructure only", "OpenTelemetry configuration, log appender and TraceIdResponseFilter")
+}
+
+Rel(web, ratelimit, "Every request except /actuator and OPTIONS", "HTTP")
+Rel(modules, contracts, "Uses")
+Rel(modules, events, "Publishes")
+Rel(modules, logging, "Logs")
+Rel(modules, presentation, "Builds problem responses")
+Rel(observability, grafana, "Exports", "OTLP")
+
+SHOW_LEGEND()
+@enduml

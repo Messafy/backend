@@ -1,0 +1,52 @@
+@startuml deploy-with-kamal
+title Deploy with Kamal
+
+legend top left
+A production deploy.
+
+Every push to main runs the full test suite first. Only if it passes, the deploy job builds the
+image with Jib, tags it with the commit sha and runs Kamal with the configuration from the
+Messafy/infra repository.
+
+Kamal starts the new container next to the old one and only moves traffic once
+/actuator/health/readiness answers, which includes the MongoDB check. If the new container never
+becomes healthy, the old one keeps serving and the deploy fails, so a broken release never reaches
+users. kamal rollback goes back to any of the last five releases.
+endlegend
+
+autonumber
+
+actor Developer
+participant GitHub
+box "GitHub Actions" #F5F5F5
+    participant "verify job" as Verify
+    participant "deploy job" as Deploy
+end box
+participant "GHCR" as Registry
+box "VPS" #FFFFFF
+    participant "kamal-proxy" as Proxy
+    participant "backend (old)" as Old
+    participant "backend (new)" as New
+end box
+
+Developer -> GitHub : push to main
+GitHub -> Verify : verify.yml
+Verify -> Verify : ./mvnw verify\n(tests, ArchUnit, Modulith)
+Verify --> Deploy : success
+Deploy -> Deploy : read PRODUCTION secrets,\nfail if any is missing
+Deploy -> Registry : Jib build and push\nghcr.io/messafy/backend:<sha>
+Deploy -> Deploy : checkout Messafy/infra
+Deploy -> New : kamal deploy --skip-push (SSH)
+New -> Registry : pull <sha>
+New -> New : start with secrets from .kamal/secrets
+loop every 3 s until healthy or 120 s
+    Proxy -> New : GET /actuator/health/readiness
+end
+alt healthy
+    Proxy -> Proxy : switch traffic to the new container
+    Proxy -> Old : drain for up to 30 s, then stop
+else not healthy
+    Deploy -> New : stop
+    note right of Old : old container keeps serving traffic
+end
+@enduml

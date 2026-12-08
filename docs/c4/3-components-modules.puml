@@ -1,0 +1,30 @@
+@startuml components-modules
+!include <C4/C4_Component>
+
+title Backend API - Application modules (C4 level 3)
+
+Container(web, "Web app", "React")
+ContainerDb(mongo, "MongoDB", "Mongo 8.0")
+System_Ext(resend, "Resend", "SMTP")
+
+Container_Boundary(api, "Backend API (Spring Modulith)") {
+    Component(account, "account", "Module", "Registration, verification, login, JWT, Spring Security and the STOMP endpoint")
+    Component(notes, "notes", "Module", "Private and shared notes, inbox, trash, pinning and realtime delivery")
+    Component(notify, "notify", "Module", "Sends verification emails when account events happen")
+    Component(share, "share", "Shared kernel", "identity, result, time, events, logging, presentation, observability, ratelimit")
+}
+
+Rel(web, account, "/v1/auth, /v1/accounts", "REST")
+Rel(web, notes, "/v1/notes", "REST")
+Rel(web, account, "/ws", "STOMP")
+Rel(notes, account, "AccountLookup", "account :: api")
+Rel(notify, account, "AccountRegistered, VerificationEmailRequested, VerificationTokenIssuer", "account :: api")
+Rel(account, share, "Uses")
+Rel(notes, share, "Uses")
+Rel(notify, share, "Uses logging")
+Rel(account, mongo, "accounts")
+Rel(notes, mongo, "notes")
+Rel(notify, resend, "SMTP")
+
+SHOW_LEGEND()
+@enduml

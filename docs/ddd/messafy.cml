@@ -1,0 +1,137 @@
+/*
+ * Messafy context map, written in Context Mapper Language (CML).
+ *
+ * Open it with the Context Mapper plugin (VS Code, IntelliJ or Eclipse) to get
+ * validation, the graphical context map and generators for PlantUML, Graphviz
+ * and service contracts.
+ *
+ * Every relationship below matches a real dependency in the code. Spring
+ * Modulith enforces them through allowedDependencies in each package-info.java,
+ * and ArchUnit keeps the onion layers inside each context, so a relationship
+ * that is not listed here fails the build.
+ */
+ContextMap MessafyContextMap {
+    type = SYSTEM_LANDSCAPE
+    state = AS_IS
+
+    contains Account, Notes, Notify, Share, Resend
+
+    /*
+     * Notes needs to know who can receive a note. It asks Account through the
+     * AccountLookup interface published in account :: api, passing a public code
+     * and a locker password, and gets back the recipient's id. Notes adopts that
+     * contract as it is, so it conforms to Account.
+     */
+    Account [U,OHS,PL] -> [D,CF] Notes {
+        implementationTechnology = "In-process Java interface (account :: api AccountLookup)"
+        exposedAggregates = Accounts
+    }
+
+    /*
+     * Notify reacts to AccountRegistered and VerificationEmailRequested, both
+     * published by Account as Spring application events and handled
+     * asynchronously. To build the email it asks Account for a verification
+     * token through VerificationTokenIssuer.
+     */
+    Account [U,OHS,PL] -> [D,CF] Notify {
+        implementationTechnology = "Spring application events (async) and account :: api VerificationTokenIssuer"
+    }
+
+    /*
+     * Share is the shared kernel: UserId, Result, Date, the domain event
+     * publisher, logging, problem responses and rate limiting. Every context
+     * depends only on the named interfaces Share exposes, and Share depends on
+     * nothing, so changes to it must be agreed by all of them.
+     */
+    Account [SK] <-> [SK] Share
+    Notes [SK] <-> [SK] Share
+    Notify [SK] <-> [SK] Share
+
+    /*
+     * Resend is the external email provider. Notify keeps it behind the
+     * MailSender port, so SmtpMailSender is the only class that knows about SMTP
+     * and Resend; swapping the provider only touches that adapter.
+     */
+    Resend [U,OHS] -> [D,ACL] Notify {
+        implementationTechnology = "SMTP on port 587"
+    }
+}
+
+Domain Messafy {
+    domainVisionStatement = "People keep private notes and deliver notes to other people who share a public code and a locker password with them."
+
+    Subdomain NoteExchange {
+        type = CORE_DOMAIN
+        domainVisionStatement = "Writing, organizing and delivering notes, with realtime updates to the recipient's inbox."
+    }
+
+    Subdomain IdentityAndAccess {
+        type = GENERIC_SUBDOMAIN
+        domainVisionStatement = "Registration, email verification, login and JWT issuing."
+    }
+
+    Subdomain Notification {
+        type = SUPPORTING_DOMAIN
+        domainVisionStatement = "Transactional emails triggered by account events."
+    }
+}
+
+BoundedContext Account implements IdentityAndAccess {
+    type = FEATURE
+    domainVisionStatement = "Owns accounts and their credentials. It is the only context that knows passwords, locker passwords and how JWTs are issued."
+    responsibilities = "Registration", "Email verification", "Login", "JWT and STOMP authentication", "Recipient lookup by public code"
+    implementationTechnology = "Spring Boot module com.luispiquinrey.backend.account"
+
+    Aggregate Accounts {
+        Entity Account {
+            aggregateRoot
+            String id
+            String email
+            String encodedPassword
+            String role
+            String status
+            boolean verified
+            String publicCode
+            String lockerPassword
+        }
+    }
+}
+
+BoundedContext Notes implements NoteExchange {
+    type = FEATURE
+    domainVisionStatement = "Owns notes. A note is either private to its owner or shared with exactly one recipient, and moves through NEW, READ, HIDDEN, REPORTED and DELETED."
+    responsibilities = "Private notes", "Shared notes", "Inbox, sent and trash views", "Pinning and tags", "Realtime delivery over STOMP"
+    implementationTechnology = "Spring Boot module com.luispiquinrey.backend.notes"
+
+    Aggregate Notes {
+        Entity Note {
+            aggregateRoot
+            String id
+            String title
+            String content
+            String status
+            boolean pinned
+            String ownerId
+            String sharedWith
+        }
+    }
+}
+
+BoundedContext Notify implements Notification {
+    type = FEATURE
+    domainVisionStatement = "Turns account events into emails. It has no data of its own."
+    responsibilities = "Verification emails"
+    implementationTechnology = "Spring Boot module com.luispiquinrey.backend.notify (ports and adapters)"
+}
+
+BoundedContext Share {
+    type = FEATURE
+    domainVisionStatement = "Shared kernel with the building blocks every context needs and no business rules of its own."
+    implementationTechnology = "Spring Boot module com.luispiquinrey.backend.share"
+}
+
+BoundedContext Resend {
+    type = SYSTEM
+    domainVisionStatement = "External transactional email provider."
+    implementationTechnology = "SMTP"
+}
