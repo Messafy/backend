@@ -1,11 +1,11 @@
 services:
   mongodb:
     container_name: messafy-mongodb
-    image: mongo:7
+    image: mongo:8.0
     environment:
       MONGO_INITDB_DATABASE: privatenotes
       MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-messafy-dev}
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
