@@ -1,0 +1,27 @@
+{
+  "name": "Messafy Backend",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/backend",
+  "shutdownAction": "stopCompose",
+  "remoteUser": "root",
+  "forwardPorts": [8080, "mongo:27017", "observability:3000"],
+  "portsAttributes": {
+    "8080": { "label": "Spring Boot" },
+    "mongo:27017": { "label": "MongoDB", "onAutoForward": "silent" },
+    "observability:3000": { "label": "Grafana", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "./mvnw -B -q dependency:resolve",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "vscjava.vscode-java-pack",
+        "vmware.vscode-boot-dev-pack",
+        "mongodb.mongodb-vscode",
+        "redhat.vscode-yaml",
+        "editorconfig.editorconfig"
+      ]
+    }
+  }
+}

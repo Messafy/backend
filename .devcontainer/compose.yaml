@@ -1,0 +1,50 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/java:21-bookworm
+    command: sleep infinity
+    init: true
+    security_opt:
+      - label=disable
+    volumes:
+      - ..:/workspaces/backend:cached
+      - maven:/root/.m2
+    environment:
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      MONGO_URI: mongodb://root:messafy-dev@mongo:27017/privatenotes?authSource=admin
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://observability:4318/v1/traces
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://observability:4318/v1/metrics
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://observability:4318/v1/logs
+      APP_FRONTEND_URL: http://localhost:5173
+      APP_PUBLIC_BASE_URL: http://localhost:8080
+    depends_on:
+      mongo:
+        condition: service_healthy
+      observability:
+        condition: service_started
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: privatenotes
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: messafy-dev
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  observability:
+    image: grafana/otel-lgtm:latest
+    restart: unless-stopped
+    volumes:
+      - observability-data:/data
+
+volumes:
+  maven:
+  mongo-data:
+  observability-data:
